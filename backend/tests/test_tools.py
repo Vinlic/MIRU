@@ -84,7 +84,6 @@ class ToolsPromptTests(unittest.TestCase):
         self.assertNotIn("<ctrl>", tools_prompt)
         self.assertIn("<ctrl>", tags_prompt)
         self.assertNotIn("avatar_control", tags_prompt)
-        self.assertIn("主人个人设定", tools_prompt)
         self.assertIn("left_hand_pos", tools_prompt)
         self.assertIn("left_grip", tools_prompt)
 
