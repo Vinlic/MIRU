@@ -1,0 +1,35 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Local models, logs & runtime state (root-level only; frontend/public/models is tracked)
+/models/
+/logs/
+/runtime/
+
+# OS
+.DS_Store
+/data/
+
+# Optional non-bundled model (CC BY-NC-SA 4.0, not distributed with this repo)
+frontend/public/models/deepseek-chan.vrm
+frontend/public/characters/dafeiyu.jpg
+frontend/public/models/profiles/dafeiyu.json
+
+# Local build / personal artifacts
+MIRU.app/
+model.glb
+*.log
+.env
+.env.*
+.claude/
+.idea/
+.vscode/
+*.swp
+.venv*/

@@ -1,0 +1,28 @@
+# Normalize text files to LF; do not use Git LFS in this repository.
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.py text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# Binary assets: stored directly (no LFS)
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.icns binary
+*.vrm binary
+*.glb binary
+*.task binary
+*.wasm binary
+*.woff2 binary
+*.wav audio
+*.mp3 audio

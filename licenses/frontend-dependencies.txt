@@ -1,0 +1,30 @@
+Frontend npm dependencies (from package-lock.json, production dependency tree)
+
+package                                          version      license
+------------------------------------------------------------------------------------
+@fontsource-variable/manrope                     5.3.2        OFL-1.1
+@fontsource/cormorant-garamond                   5.3.1        OFL-1.1
+@mediapipe/tasks-vision                          1.4.0        Apache-2.0
+@pixiv/three-vrm                                 3.6.1        MIT
+@pixiv/three-vrm-core                            3.6.1        MIT
+@pixiv/three-vrm-materials-hdr-emissive-multiplier 3.6.1        MIT
+@pixiv/three-vrm-materials-mtoon                 3.6.1        MIT
+@pixiv/three-vrm-materials-v0compat              3.6.1        MIT
+@pixiv/three-vrm-node-constraint                 3.6.1        MIT
+@pixiv/three-vrm-springbone                      3.6.1        MIT
+@pixiv/types-vrm-0.0                             3.6.1        MIT
+@pixiv/types-vrmc-materials-hdr-emissive-multiplier-1.0 3.6.1        MIT
+@pixiv/types-vrmc-materials-mtoon-1.0            3.6.1        MIT
+@pixiv/types-vrmc-node-constraint-1.0            3.6.1        MIT
+@pixiv/types-vrmc-springbone-1.0                 3.6.1        MIT
+@pixiv/types-vrmc-springbone-extended-collider-1.0 3.6.1        MIT
+@pixiv/types-vrmc-springbone-limit-1.0           3.6.1        MIT
+@pixiv/types-vrmc-vrm-1.0                        3.6.1        MIT
+@types/react                                     19.3.4       MIT
+csstype                                          3.2.4        MIT
+lucide-react                                     1.94.0       ISC
+momo-ultra-light-fast-generic-face-detector      0.1.0        
+react                                            19.3.1       MIT
+react-dom                                        19.3.1       MIT
+scheduler                                        0.28.0       MIT
+three                                            0.187.0      MIT

@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "character_id": "shino",
+  "source_file": "shino.vrm",
+  "generated_at": "2026-12-18T16:29:31",
+  "source": "vlm",
+  "parts": [
+    {
+      "id": "c1",
+      "role": "skirt",
+      "cloth": true,
+      "pin": "waist",
+      "fabric": "pleated",
+      "confidence": 0.95,
+      "source": "vlm",
+      "mesh_index": 16,
+      "mesh_name": "Bodybaked_6",
+      "material_name": "F00_001_01_Bottoms_01_CLOTH",
+      "vertex_count": 742,
+      "vertex_ranges": [
+        [
+          0,
+          741
+        ]
+      ],
+      "y_min": 0.451,
+      "y_max": 0.6542
+    },
+    {
+      "id": "c2",
+      "role": "top",
+      "cloth": true,
+      "pin": "shoulder",
+      "fabric": "cotton",
+      "confidence": 0.9,
+      "source": "vlm",
+      "mesh_index": 14,
+      "mesh_name": "Bodybaked_4",
+      "material_name": "F00_001_01_Tops_01_CLOTH",
+      "vertex_count": 1424,
+      "vertex_ranges": [
+        [
+          0,
+          1423
+        ]
+      ],
+      "y_min": 0.5563,
+      "y_max": 0.8489
+    },
+    {
+      "id": "c3",
+      "role": "accessory",
+      "cloth": false,
+      "pin": "none",
+      "fabric": "other",
+      "confidence": 0.85,
+      "source": "vlm",
+      "mesh_index": 15,
+      "mesh_name": "Bodybaked_5",
+      "material_name": "F00_001_01_AccessoryNeck_01_CLOTH",
+      "vertex_count": 215,
+      "vertex_ranges": [
+        [
+          0,
+          214
+        ]
+      ],
+      "y_min": 0.7727,
+      "y_max": 0.8181
+    },
+    {
+      "id": "c4",
+      "role": "accessory",
+      "cloth": false,
+      "pin": "none",
+      "fabric": "other",
+      "confidence": 0.95,
+      "source": "vlm",
+      "mesh_index": 17,
+      "mesh_name": "Bodybaked_7",
+      "material_name": "F00_001_01_Shoes_01_CLOTH",
+      "vertex_count": 542,
+      "vertex_ranges": [
+        [
+          0,
+          541
+        ]
+      ],
+      "y_min": 0,
+      "y_max": 0.0556
+    }
+  ],
+  "cloth_parts": [
+    "c1",
+    "c2"
+  ],
+  "skirt_bones": [
+    "J_Sec_L_SkirtBack",
+    "J_Sec_L_SkirtBack_end",
+    "J_Sec_L_SkirtFront",
+    "J_Sec_L_SkirtFront_end",
+    "J_Sec_L_SkirtSide",
+    "J_Sec_L_SkirtSide_end",
+    "J_Sec_R_SkirtBack",
+    "J_Sec_R_SkirtBack_end",
+    "J_Sec_R_SkirtFront",
+    "J_Sec_R_SkirtFront_end",
+    "J_Sec_R_SkirtSide",
+    "J_Sec_R_SkirtSide_end"
+  ]
+}

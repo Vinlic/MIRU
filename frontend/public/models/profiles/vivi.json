@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "character_id": "vivi",
+  "source_file": "vivi.vrm",
+  "generated_at": "2026-12-18T16:29:59",
+  "source": "vlm",
+  "parts": [
+    {
+      "id": "c1",
+      "role": "dress",
+      "cloth": true,
+      "pin": "shoulder",
+      "fabric": "cotton",
+      "confidence": 0.92,
+      "source": "vlm",
+      "mesh_index": 14,
+      "mesh_name": "Bodybaked_4",
+      "material_name": "F00_002_01_Tops_01_CLOTH",
+      "vertex_count": 1251,
+      "vertex_ranges": [
+        [
+          0,
+          1250
+        ]
+      ],
+      "y_min": 0.3687,
+      "y_max": 0.8222
+    },
+    {
+      "id": "c2",
+      "role": "accessory",
+      "cloth": false,
+      "pin": "none",
+      "fabric": "other",
+      "confidence": 0.95,
+      "source": "vlm",
+      "mesh_index": 15,
+      "mesh_name": "Bodybaked_5",
+      "material_name": "F00_002_01_Shoes_01_CLOTH",
+      "vertex_count": 524,
+      "vertex_ranges": [
+        [
+          0,
+          523
+        ]
+      ],
+      "y_min": 0,
+      "y_max": 0.0989
+    }
+  ],
+  "cloth_parts": [
+    "c1"
+  ],
+  "skirt_bones": [
+    "J_Sec_L_SkirtBack1",
+    "J_Sec_L_SkirtBack2",
+    "J_Sec_L_SkirtBack2_end",
+    "J_Sec_L_SkirtFront1",
+    "J_Sec_L_SkirtFront2",
+    "J_Sec_L_SkirtFront2_end",
+    "J_Sec_L_SkirtSide1",
+    "J_Sec_L_SkirtSide2",
+    "J_Sec_L_SkirtSide2_end",
+    "J_Sec_R_SkirtBack1",
+    "J_Sec_R_SkirtBack2",
+    "J_Sec_R_SkirtBack2_end",
+    "J_Sec_R_SkirtFront1",
+    "J_Sec_R_SkirtFront2",
+    "J_Sec_R_SkirtFront2_end",
+    "J_Sec_R_SkirtSide1",
+    "J_Sec_R_SkirtSide2",
+    "J_Sec_R_SkirtSide2_end"
+  ]
+}
