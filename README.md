@@ -8,7 +8,7 @@ MIRU 把 **摄像头视觉**、**本地对话大模型（Qwen4 / Splash）**、*
 
 ![MIRU 主界面](docs/main.png)
 
-| 实时聊天 | 角色选择（内置 4 个 CC0 角色，可导入 VRM） |
+| 实时聊天 | 角色选择（内置 4 个角色，可导入 VRM） |
 | --- | --- |
 | ![聊天界面](docs/chat.png) | ![角色选择](docs/characters.png) |
 
@@ -32,9 +32,23 @@ MIRU 把 **摄像头视觉**、**本地对话大模型（Qwen4 / Splash）**、*
   模型可调用 `prop_control` 编排道具动画。
 - **持续记忆与角色定制**：按角色持久化的上下文压缩与长期记忆、主人个人设定、角色人设编辑、
   界面一键导入 VRM（自动缩略图与布料区域分析）。
-- **桌面控制台**：提供原生 SwiftUI 启动器源码（`scripts/launcher/`），用 `scripts/build-app.sh` 构建 `MIRU.app`。
+- **桌面控制台**：原生 SwiftUI 应用 **MIRU.app** 随 [GitHub Releases](https://github.com/Vinlic/MIRU/releases/latest) 发布；打开后点击「一键启动」即可自动安装依赖、下载模型、启动全部服务并打开页面，无需手动运行脚本。
 
 更完整的功能说明见 **[docs/FEATURES.md](docs/FEATURES.md)**。
+
+## 下载桌面应用（推荐）
+
+前往 **[GitHub Releases](https://github.com/Vinlic/MIRU/releases/latest)** 下载 `MIRU-<版本>-macOS-arm64.zip`，解压得到 **`MIRU.app`** 并拖入「应用程序」：
+
+1. **首次打开**若提示无法验证开发者（应用为 ad-hoc 签名、未 Apple 公证）：在「应用程序」中右键 `MIRU.app` → 打开，或执行：
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/MIRU.app
+   ```
+2. 在控制台点击 **「一键启动」**：首次会自动部署（通过 Homebrew 安装缺失工具 → 创建 Python 环境 → 下载约 4 GB 语音模型与约 40 GB Qwen4 模型 → 启动服务），完成后自动打开页面。
+3. 应用已内置后端、脚本与前端构建，**无需手动执行任何脚本**；首次启动会把运行文件释放到 `~/MIRU`（对话记忆等数据保存在 `~/MIRU/data`，模型在 `~/MIRU/models` 与 `~/models/`）。升级新版本应用会自动刷新 `~/MIRU` 中的程序文件并保留数据。
+4. 前提：Apple Silicon Mac、macOS 14+；自动安装命令行依赖时需要 [Homebrew](https://brew.sh)（如果尚未安装）。
+
+也可以从源码运行，见下方「快速开始」与 [docs/SETUP.md](docs/SETUP.md)。
 
 ## 环境要求
 
@@ -44,7 +58,7 @@ MIRU 把 **摄像头视觉**、**本地对话大模型（Qwen4 / Splash）**、*
 - 模型文件（约 40 GB）与语音模型由部署脚本下载到 `~/models/` 与 `models/`，不随仓库分发。
 - 目前仅验证 macOS Apple Silicon；其它系统/显卡的候选配置清单（均标记为未验证，欢迎 PR 补充已验证方案）见 **[docs/PLATFORMS.md](docs/PLATFORMS.md)**。
 
-## 快速开始
+## 从源码运行
 
 ```bash
 # 首次部署：安装依赖 → 创建 Python 环境 → 下载并校验模型 → 构建前端 → 启动服务
@@ -67,7 +81,7 @@ scripts/status.sh         # 查看服务状态
 
 ## 角色模型
 
-- 仓库内置 **4 个 CC0 VRoid 示例模型**：诗乃 / 维多 / 薇塔 / 薇薇，开箱即用。
+- 仓库内置 **4 个 VRoid 示例模型**：诗乃 / 维多 / 薇塔 / 薇薇，开箱即用（其中诗乃 / 维多 / 薇薇为 CC0，薇塔使用 VRoid 官方示例模型 `AvatarSample_A`，遵循 VRoid 示例模型条款、非 CC0，详见 [CREDITS](frontend/public/models/CREDITS.md)）。
 - 也支持通过界面 **「导入 VRM 模型」** 加入任意 VRM 0.x / 1.0 模型（自动生成缩略图与布料档案）。
 - **大肥鱼 / DeepSeek-chan（`deepseek-chan.vrm`）不随仓库分发**：它是社区二创模型，许可为
   **CC BY-NC-SA 4.0（仅限个人非商业使用）**。

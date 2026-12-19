@@ -4,15 +4,86 @@ import Foundation
 
 // MARK: - App metadata
 
+/// Runtime payload bundled inside release builds (Contents/Resources/app).
+enum BundleWorkspace {
+    static func bundledAppDir() -> String? {
+        guard let res = Bundle.main.resourceURL?.appendingPathComponent("app").path else { return nil }
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: res + "/scripts/deploy.sh"),
+              fm.fileExists(atPath: res + "/backend/app/main.py") else { return nil }
+        return res
+    }
+
+    static var appVersion: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "dev"
+    }
+
+    /// Install/refresh the bundled runtime into the writable workspace while
+    /// preserving user data (data/, logs/, runtime/, models/, .venv/, ~/models).
+    static func installIfNeeded() {
+        guard let bundleDir = bundledAppDir() else { return }
+        let fm = FileManager.default
+        let dest = AppInfo.fallbackRoot
+        let version = appVersion
+        let marker = dest + "/runtime/bundle_version"
+        let scriptsOK = fm.fileExists(atPath: dest + "/scripts/deploy.sh")
+        let distOK = fm.fileExists(atPath: dest + "/frontend/dist/index.html")
+        if scriptsOK, distOK,
+           let cur = try? String(contentsOfFile: marker, encoding: .utf8),
+           cur.trimmingCharacters(in: .whitespacesAndNewlines) == version {
+            return
+        }
+        try? fm.createDirectory(atPath: dest, withIntermediateDirectories: true)
+
+        func copyTree(_ rel: String) {
+            let src = bundleDir + "/" + rel
+            guard fm.fileExists(atPath: src) else { return }
+            let dst = dest + "/" + rel
+            try? fm.removeItem(atPath: dst)
+            let parent = (dst as NSString).deletingLastPathComponent
+            try? fm.createDirectory(atPath: parent, withIntermediateDirectories: true)
+            do {
+                try fm.copyItem(atPath: src, toPath: dst)
+            } catch {
+                // Best effort: leave any previous copy in place.
+            }
+        }
+
+        copyTree("backend")
+        copyTree("scripts")
+        copyTree("licenses")
+        copyTree("frontend/dist")
+        for f in ["LICENSE", "THIRD_PARTY_NOTICES.md"] {
+            let src = bundleDir + "/" + f
+            if fm.fileExists(atPath: src) {
+                let dst = dest + "/" + f
+                try? fm.removeItem(atPath: dst)
+                try? fm.copyItem(atPath: src, toPath: dst)
+            }
+        }
+        if let files = try? fm.contentsOfDirectory(atPath: dest + "/scripts") {
+            for f in files where f.hasSuffix(".sh") || f.hasSuffix(".py") {
+                try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dest + "/scripts/" + f)
+            }
+        }
+        try? fm.createDirectory(atPath: dest + "/runtime", withIntermediateDirectories: true)
+        try? version.write(toFile: marker, atomically: true, encoding: .utf8)
+    }
+}
+
 enum AppInfo {
-    // Last-resort guess when the launcher cannot locate the repository
-    // (set MIRU_ROOT to override).
-    static var fallbackRoot: String { (NSHomeDirectory() as NSString).appendingPathComponent("MIRU") }
+    // Writable workspace used by release builds (and as a last-resort guess
+    // when the launcher cannot locate the repository). Override with MIRU_HOME.
+    static var fallbackRoot: String {
+        let env = ProcessInfo.processInfo.environment
+        if let home = env["MIRU_HOME"], !home.isEmpty { return (home as NSString).expandingTildeInPath }
+        return (NSHomeDirectory() as NSString).appendingPathComponent("MIRU")
+    }
     static let defaultPorts = (splash: 8090, backend: 8788)
 
-    static var projectRoot: String {
+    static let resolution: (root: String, bundled: Bool) = {
         let env = ProcessInfo.processInfo.environment
-        if let root = env["MIRU_ROOT"], !root.isEmpty { return root }
+        if let root = env["MIRU_ROOT"], !root.isEmpty { return (root, false) }
         var candidates: [String] = []
         candidates.append(Bundle.main.bundleURL.deletingLastPathComponent().path)
         if let exe = Bundle.main.executableURL {
@@ -26,11 +97,18 @@ enum AppInfo {
         let fm = FileManager.default
         for c in candidates {
             if fm.fileExists(atPath: c + "/scripts/start-model.sh") && fm.fileExists(atPath: c + "/scripts/start-backend.sh") {
-                return c
+                return (c, false)
             }
         }
-        return fallbackRoot
-    }
+        if BundleWorkspace.bundledAppDir() != nil {
+            BundleWorkspace.installIfNeeded()
+            return (fallbackRoot, true)
+        }
+        return (fallbackRoot, false)
+    }()
+
+    static var projectRoot: String { resolution.root }
+    static var usesBundledWorkspace: Bool { resolution.bundled }
 
     static var splashURL: URL { URL(string: "http://127.0.0.1:\(defaultPorts.splash)/health")! }
     static var backendBaseURL: URL { URL(string: "http://127.0.0.1:\(defaultPorts.backend)")! }
@@ -127,6 +205,9 @@ enum ScriptRunner {
         let current = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
         env["PATH"] = extra + ":" + current
         env["MIRU_LAUNCHER"] = "1"
+        if AppInfo.usesBundledWorkspace {
+            env["MIRU_BUNDLED_FRONTEND"] = "1"
+        }
         return env
     }
 
@@ -190,6 +271,9 @@ enum DeploymentChecker {
         }
         if !requireAll([projectRoot + "/frontend/dist/index.html"]) {
             missing.append("前端构建")
+            if !commandExists("node") || !commandExists("npm") {
+                missing.append("Node.js")
+            }
         }
         let ttsRoot = projectRoot + "/models/tts-qwen3-1.7b-8bit"
         let asrRoot = projectRoot + "/models/asr-qwen3-0.6b-8bit"
@@ -211,9 +295,6 @@ enum DeploymentChecker {
         }
         if !commandExists("ffmpeg") {
             missing.append("ffmpeg")
-        }
-        if !commandExists("node") || !commandExists("npm") {
-            missing.append("Node.js")
         }
         return missing
     }
@@ -249,7 +330,11 @@ final class LauncherViewModel: ObservableObject {
     }()
 
     init() {
-        appendLog("MIRU 控制台已就绪 · 项目目录: \(projectRoot)")
+        if AppInfo.usesBundledWorkspace {
+            appendLog("MIRU 控制台已就绪（发布版）· 工作目录: \(projectRoot)")
+        } else {
+            appendLog("MIRU 控制台已就绪 · 项目目录: \(projectRoot)")
+        }
         let missing = DeploymentChecker.missingItems(projectRoot: projectRoot)
         deploymentMissing = missing
         lastMissingKey = missing.joined(separator: ",")

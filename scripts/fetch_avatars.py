@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download the four CC0 VRM characters from the public vrm-samples repo.
+"""Download the three CC0 VRM characters from the public vrm-samples repo.
 
 They are bundled under frontend/public/models already; this script restores
 them if the folder was emptied.
@@ -18,7 +18,6 @@ BASE = "https://raw.githubusercontent.com/madjin/vrm-samples/master/vroid/beta/"
 AVATARS = {
     "shino.vrm": "Sendagaya_Shino.vrm",
     "victoria.vrm": "Victoria_Rubin.vrm",
-    "vita.vrm": "Vita.vrm",
     "vivi.vrm": "Vivi.vrm",
 }
 
@@ -37,7 +36,7 @@ def main() -> None:
             data = r.read()
         dest.write_bytes(data)
         print(f"  ✓ {local} ({len(data)/1e6:.1f} MB)")
-    print("Avatars are ready. License: CC0 (see frontend/public/models/CREDITS.md).")
+    print("CC0 avatars are ready. AvatarSample_A ships with the repo (see frontend/public/models/CREDITS.md).")
 
 
 if __name__ == "__main__":

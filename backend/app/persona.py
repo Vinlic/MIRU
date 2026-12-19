@@ -21,11 +21,13 @@ from . import voice_clones
 from .avatar import CONTROL_TAG_DOC, GESTURE_NAMES, emotion_names
 
 # ---------------------------------------------------------------------------
-# Characters. shino / victoria / vita / vivi are bundled CC0 VRoid sample
-# avatars. dafeiyu (大肥鱼 / DeepSeek-chan) is an optional, non-bundled community
-# fan model of 溟月 / DeepSeek-chan under CC BY-NC-SA 4.0 (see docs/MODELS.md
-# and frontend/public/models/CREDITS.md). The four CC0 characters are always
-# registered; 大肥鱼 is enabled only when its assets exist locally.
+# Characters. shino / victoria / vivi use bundled CC0 VRoid sample avatars;
+# vita uses VRoid's official AvatarSample_A sample model (VRoid sample model
+# terms, not CC0; see frontend/public/models/CREDITS.md). dafeiyu (大肥鱼 /
+# DeepSeek-chan) is an optional, non-bundled community fan model of 溟月 /
+# DeepSeek-chan under CC BY-NC-SA 4.0 (see docs/VRM_MODELS.md). The four
+# built-in characters are always registered; 大肥鱼 is enabled only when its
+# assets exist locally.
 # Personalities are original to this project (大肥鱼 draws on community lore).
 # ---------------------------------------------------------------------------
 CHARACTERS: dict[str, dict[str, Any]] = {
@@ -69,7 +71,7 @@ CHARACTERS: dict[str, dict[str, Any]] = {
         "latin": "Vita",
         "tagline": "清冷 · 理性 · 暗藏温柔",
         "bio": "话不多的理性派，习惯用简短的话点破关键，却会默默记住关于你的每一个细节。",
-        "model": "/models/vita.vrm",
+        "model": "/models/avatar_sample_a.vrm",
         "cloth_profile": "/models/profiles/vita.json",
         "accent": "#a9c7ff",
         "default_voice": "Vivian",

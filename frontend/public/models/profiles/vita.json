@@ -1,74 +1,77 @@
 {
   "version": 1,
   "character_id": "vita",
-  "source_file": "vita.vrm",
-  "generated_at": "2026-12-18T16:29:49",
+  "source_file": "avatar_sample_a.vrm",
+  "generated_at": "2026-12-19T16:45:52",
   "source": "vlm",
   "parts": [
     {
       "id": "c1",
-      "role": "dress",
+      "role": "skirt",
       "cloth": true,
-      "pin": "shoulder",
+      "pin": "waist",
       "fabric": "cotton",
-      "confidence": 0.92,
+      "confidence": 0.95,
       "source": "vlm",
-      "mesh_index": 14,
-      "mesh_name": "Bodybaked_4",
-      "material_name": "F00_002_01_Tops_01_CLOTH",
-      "vertex_count": 1251,
+      "mesh_index": 15,
+      "mesh_name": "Bodybaked_5",
+      "material_name": "F00_008_01_Bottoms_01_CLOTH",
+      "vertex_count": 971,
       "vertex_ranges": [
         [
           0,
-          1250
+          970
         ]
       ],
-      "y_min": 0.3821,
-      "y_max": 0.8377
+      "y_min": 0.0,
+      "y_max": 0.6516
     },
     {
       "id": "c2",
+      "role": "top",
+      "cloth": true,
+      "pin": "shoulder",
+      "fabric": "cotton",
+      "confidence": 0.9,
+      "source": "vlm",
+      "mesh_index": 14,
+      "mesh_name": "Bodybaked_4",
+      "material_name": "F00_006_01_Tops_01_CLOTH",
+      "vertex_count": 1758,
+      "vertex_ranges": [
+        [
+          0,
+          1757
+        ]
+      ],
+      "y_min": 0.5235,
+      "y_max": 0.887
+    },
+    {
+      "id": "c3",
       "role": "accessory",
       "cloth": false,
       "pin": "none",
       "fabric": "other",
       "confidence": 0.95,
       "source": "vlm",
-      "mesh_index": 15,
-      "mesh_name": "Bodybaked_5",
-      "material_name": "F00_002_01_Shoes_01_CLOTH",
-      "vertex_count": 524,
+      "mesh_index": 16,
+      "mesh_name": "Bodybaked_6",
+      "material_name": "F00_001_01_Shoes_01_CLOTH",
+      "vertex_count": 542,
       "vertex_ranges": [
         [
           0,
-          523
+          541
         ]
       ],
-      "y_min": 0,
-      "y_max": 0.1055
+      "y_min": 0.0335,
+      "y_max": 0.0838
     }
   ],
   "cloth_parts": [
-    "c1"
+    "c1",
+    "c2"
   ],
-  "skirt_bones": [
-    "J_Sec_L_SkirtBack1",
-    "J_Sec_L_SkirtBack2",
-    "J_Sec_L_SkirtBack2_end",
-    "J_Sec_L_SkirtFront1",
-    "J_Sec_L_SkirtFront2",
-    "J_Sec_L_SkirtFront2_end",
-    "J_Sec_L_SkirtSide1",
-    "J_Sec_L_SkirtSide2",
-    "J_Sec_L_SkirtSide2_end",
-    "J_Sec_R_SkirtBack1",
-    "J_Sec_R_SkirtBack2",
-    "J_Sec_R_SkirtBack2_end",
-    "J_Sec_R_SkirtFront1",
-    "J_Sec_R_SkirtFront2",
-    "J_Sec_R_SkirtFront2_end",
-    "J_Sec_R_SkirtSide1",
-    "J_Sec_R_SkirtSide2",
-    "J_Sec_R_SkirtSide2_end"
-  ]
+  "skirt_bones": []
 }

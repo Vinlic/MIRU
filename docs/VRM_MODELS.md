@@ -3,18 +3,19 @@
 MIRU 使用标准的 `.vrm`（VRM 0.x / VRM 1.0）角色模型，渲染由 `three.js + @pixiv/three-vrm` 完成。
 角色模型文件全部保存在本机，不会上传到任何服务器。
 
-## 1. 随仓库内置的角色（4 个，CC0）
+## 1. 随仓库内置的角色（4 个）
 
-以下 4 个 VRoid 示例模型以 **CC0 1.0** 许可随仓库分发，开箱即用：
+以下 4 个 VRoid 示例模型随仓库分发，开箱即用：
 
-| 角色 | 文件 | 说明 |
+| 角色 | 文件 | 许可 / 说明 |
 | --- | --- | --- |
-| 诗乃 / Shino | `frontend/public/models/shino.vrm` | VRM 0.x |
-| 维多 / Victoria | `frontend/public/models/victoria.vrm` | VRM 0.x |
-| 薇塔 / Vita | `frontend/public/models/vita.vrm` | VRM 0.x |
-| 薇薇 / Vivi | `frontend/public/models/vivi.vrm` | VRM 0.x |
+| 诗乃 / Shino | `frontend/public/models/shino.vrm` | CC0 1.0，VRM 0.x |
+| 维多 / Victoria | `frontend/public/models/victoria.vrm` | CC0 1.0，VRM 0.x |
+| 薇塔 / Vita | `frontend/public/models/avatar_sample_a.vrm` | VRoid 官方示例模型 **AvatarSample_A**（VRM 0.x；遵循 VRoid 示例模型条款，**非 CC0**，可免费商用/修改/再分发、无需署名） |
+| 薇薇 / Vivi | `frontend/public/models/vivi.vrm` | CC0 1.0，VRM 0.x |
 
-如果这些文件丢失，可以运行 `python3 scripts/fetch_avatars.py` 重新下载；
+如果 3 个 CC0 模型文件丢失，可以运行 `python3 scripts/fetch_avatars.py` 重新下载；
+`avatar_sample_a.vrm` 随仓库直接提供，不在该脚本的下载列表中。
 完整来源与许可信息见 [`frontend/public/models/CREDITS.md`](../frontend/public/models/CREDITS.md)。
 
 ## 2. 未内置模型：大肥鱼 / DeepSeek-chan
@@ -24,7 +25,7 @@ MIRU 使用标准的 `.vrm`（VRM 0.x / VRM 1.0）角色模型，渲染由 `thre
 
 - 上游采用 **CC BY-NC-SA 4.0**（署名 - 非商业性使用 - 相同方式共享）许可，禁止商业使用；
 - 它是基于角色「溟月」的非官方同人作品，与 DeepSeek 官方无关；
-- 仓库只内置可再分发的 CC0 资产。
+- 仓库只内置可再分发的示例资产（3 个 CC0 模型 + VRoid 官方示例模型 AvatarSample_A，均允许再分发）。
 
 ### 下载地址
 

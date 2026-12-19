@@ -43,7 +43,22 @@ scripts/stop.sh           # 停止（只停止本项目启动的进程）
 
 ### 桌面控制台程序（MIRU.app）
 
-项目提供原生 macOS 控制台程序源码（SwiftUI/AppKit，无需 Electron 或额外运行时），可通过 `scripts/build-app.sh` 构建 **`MIRU.app`**（构建产物不入库；可拖到「应用程序」文件夹）：
+原生 macOS 控制台应用（SwiftUI/AppKit，无需 Electron 或额外运行时）。**普通用户推荐直接从 [GitHub Releases](https://github.com/Vinlic/MIRU/releases/latest) 下载 `MIRU-<版本>-macOS-arm64.zip`**，解压后把 `MIRU.app` 拖入「应用程序」：
+
+- **无需手动跑脚本**：发布版应用内置 `backend/`、`scripts/`、`licenses/` 与已构建的 `frontend/dist/`（不含模型与个人数据）。首次打开时会把运行文件释放到工作目录 `~/MIRU`（可用 `MIRU_HOME` 覆盖），之后点击 **「一键启动」** 即自动完成部署与启动。
+- 首次打开若提示无法验证开发者（ad-hoc 签名、未 Apple 公证）：右键 `MIRU.app` → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/MIRU.app`。
+- 自动安装命令行依赖需要 [Homebrew](https://brew.sh)；发布版使用内置前端，不要求安装 Node.js。
+- 升级新版本应用时按 `CFBundleShortVersionString` 刷新 `~/MIRU` 中的 `backend/`、`scripts/`、`frontend/dist/` 等运行时文件，保留 `data/`、`logs/`、`runtime/`、`models/`、`.venv/` 与 `~/models/`。标记文件为 `~/MIRU/runtime/bundle_version`。
+- 从源码构建时：
+
+  ```bash
+  scripts/build-app.sh            # 轻量开发版（直接使用仓库内文件）
+  scripts/build-app.sh --bundle   # 自包含发布版（需先构建 frontend/dist）
+  ```
+
+- 发布流程：推送 `v*` 标签（或手动触发 GitHub Actions 的 `Release` workflow）会自动在 macOS runner 上构建 arm64 `MIRU.app --bundle`，生成 `MIRU-<版本>-macOS-arm64.zip` 与 `.sha256` 并创建 GitHub Release（见 `.github/workflows/release.yml`）。
+
+以下是源码/开发版与发布版共用的控制台功能：
 
 - 双击 **`MIRU.app`** 打开控制台窗口：实时显示 **模型服务 Splash (:8090)** 与 **对话后端 (:8788)** 的运行状态，以及后端上报的 LLM / TTS / ASR 状态、当前上下文窗口和页面地址。
 - **「一键启动」**：按顺序调用 `scripts/start-model.sh` → `scripts/start-backend.sh`（已运行的服务会自动跳过），流式输出脚本日志；若检测到尚未部署/缺少组件（Python 环境、前端构建、语音模型、Qwen4 模型、Splash/ffmpeg/Node.js），会先自动执行部署流程（从 HF 镜像下载模型，显示实时进度条与当前步骤，日志同步输出），下载与构建完成后自动启动全部服务，若勾选「启动完成后自动打开页面」会用默认浏览器打开 <http://127.0.0.1:8788>。
@@ -55,11 +70,7 @@ scripts/stop.sh           # 停止（只停止本项目启动的进程）
 - 应用图标为全画幅不透明设计（`scripts/launcher/AppIcon.icns`），适配 macOS 26 Dock 的圆角玻璃托盘，不会再出现 Logo 内缩留白。
 - 修改启动器源码后可重新构建：
 
-  ```bash
-  scripts/build-app.sh     # 需要 swiftc（Xcode Command Line Tools）；在仓库根目录生成 ./MIRU.app
-  ```
-
-  源码位于 `scripts/launcher/MiruLauncher.swift`，图标为 `scripts/launcher/AppIcon.icns`。启动器通过 `/bin/bash` 调用现有脚本并自动把 `/opt/homebrew/bin`、`/usr/local/bin`、`~/.local/bin`、fnm Node 路径等前置到 PATH，因此从 Finder 双击启动也能找到 `splash` / `node` 等命令；支持用环境变量 `MIRU_ROOT` 覆盖项目根目录、`MIRU_AUTOSTART=1` 在启动控制台时自动启动（缺少组件时自动部署）。
+  源码位于 `scripts/launcher/MiruLauncher.swift`，图标为 `scripts/launcher/AppIcon.icns`。需要 `swiftc`（Xcode Command Line Tools）；在仓库根目录生成 `./MIRU.app`。启动器通过 `/bin/bash` 调用现有脚本并自动把 `/opt/homebrew/bin`、`/usr/local/bin`、`~/.local/bin`、fnm Node 路径等前置到 PATH，因此从 Finder 双击启动也能找到 `splash` / `node` 等命令；支持用环境变量 `MIRU_ROOT` 覆盖项目根目录、`MIRU_HOME` 覆盖发布版工作目录、`MIRU_AUTOSTART=1` 在启动控制台时自动启动（缺少组件时自动部署）。
 ### 开发模式
 
 ```bash

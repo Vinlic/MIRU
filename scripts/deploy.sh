@@ -88,8 +88,10 @@ echo "上下文窗口: ${SPLASH_CTX:-256K}"
 
 # ---------------------------------------------------------------- 1) CLI tools
 progress 3 "检查命令行依赖…"
-if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
-  install_with_brew "Node.js" "node" 4
+if [ "${MIRU_BUNDLED_FRONTEND:-0}" != "1" ]; then
+  if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+    install_with_brew "Node.js" "node" 4
+  fi
 fi
 if ! command -v ffmpeg >/dev/null 2>&1; then
   install_with_brew "ffmpeg" "ffmpeg" 6
@@ -169,11 +171,16 @@ MIRU_PROGRESS_RANGE="42,92" "$PY" scripts/fetch_models.py qwen4 qwen4_draft
 progress 92 "本地大模型已就绪"
 
 # ---------------------------------------------------------------- 5) frontend
-progress 93 "安装前端依赖…"
-(cd frontend && npm install --no-audit --no-fund)
-progress 96 "构建前端生产文件…"
-(cd frontend && npm run build)
-progress 97 "前端构建完成"
+if [ "${MIRU_BUNDLED_FRONTEND:-0}" = "1" ] && [ -f frontend/dist/index.html ]; then
+  progress 93 "使用应用内置的前端文件…"
+  progress 97 "前端已就绪（内置）"
+else
+  progress 93 "安装前端依赖…"
+  (cd frontend && npm install --no-audit --no-fund)
+  progress 96 "构建前端生产文件…"
+  (cd frontend && npm run build)
+  progress 97 "前端构建完成"
+fi
 
 # ---------------------------------------------------------------- 6) launcher app
 if [ ! -d MIRU.app ] && command -v swiftc >/dev/null 2>&1; then

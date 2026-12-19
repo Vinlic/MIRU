@@ -33,3 +33,8 @@ model.glb
 .vscode/
 *.swp
 .venv*/
+
+# Local release artifacts
+MIRU-*.zip
+MIRU-*.zip.sha256
+/release-notes.md

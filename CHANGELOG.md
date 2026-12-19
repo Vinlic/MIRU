@@ -18,11 +18,10 @@
   支持推动角色、鼠标左键模拟触摸与「你自己与虚拟手」第三视觉画面。
 - 舞台画面缩放（滚轮 / 双指捏合 / 双击复位）与 3D 视角环绕坐标球。
 - 角色设定编辑、主人个人设定、角色库导入 VRM（自动缩略图与布料区域分析）、音色克隆。
-- 原生 macOS 控制台启动器源码（`scripts/launcher/`，由 `scripts/build-app.sh` 构建为 `MIRU.app`）。
+- 原生 macOS 控制台应用 `MIRU.app`：支持 `--bundle` 自包含打包（内置后端、脚本与前端构建），首次启动释放到 `~/MIRU`，界面内「一键启动」即可自动安装依赖、下载模型并启动服务；提供 `.github/workflows/release.yml` 在推送 `v*` 标签时自动构建并发布 GitHub Release（`MIRU-<版本>-macOS-arm64.zip`）。
 - 开源配套：MIT License、第三方许可与依赖清单、内容与合规声明、VRM 模型下载与导入指南、
   Issue/PR 模板与 CI。
 
 ### 许可说明
 
-- 仓库随附 4 个 CC0 VRoid 示例 VRM 模型；社区二创模型「大肥鱼 / DeepSeek-chan」
-  （CC BY-NC-SA 4.0）不随仓库分发，仅提供官方下载地址与导入指南。
+- 仓库随附 3 个 CC0 VRoid 示例模型与 VRoid 官方示例模型 AvatarSample_A（角色「薇塔」，遵循 VRoid 示例模型条款、非 CC0）；社区二创模型「大肥鱼 / DeepSeek-chan」（CC BY-NC-SA 4.0）不随仓库分发，仅提供官方下载地址与导入指南。

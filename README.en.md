@@ -36,6 +36,19 @@ All inference runs on your Mac — camera frames, audio and conversations never 
 
 Full documentation is currently in Chinese; see the [documentation index](README.md#文档索引).
 
+## Download the macOS app (recommended)
+
+Download `MIRU-<version>-macOS-arm64.zip` from **[GitHub Releases](https://github.com/Vinlic/MIRU/releases/latest)**, unzip it, and move `MIRU.app` to Applications.
+
+1. The app is ad-hoc signed (not notarized by Apple). On first launch, right-click `MIRU.app` → Open, or run:
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/MIRU.app
+   ```
+2. Click **一键启动** in the console. On first run it installs missing tools via Homebrew, creates the Python environment, downloads the speech models (~4 GB) and Qwen4 (~40 GB), starts the services and opens the browser page. No scripts need to be run manually.
+3. The app bundles the backend, scripts and a prebuilt frontend. On first launch it unpacks its runtime into `~/MIRU` (user data stays in `~/MIRU/data`, models in `~/MIRU/models` and `~/models/`); upgrading the app refreshes runtime files while keeping data.
+
+Requires an Apple Silicon Mac, macOS 14+, and [Homebrew](https://brew.sh) to auto-install missing CLI tools.
+
 ## Requirements
 
 - macOS on Apple Silicon (MLX is required); 64 GB unified memory recommended.
@@ -60,7 +73,7 @@ scripts/status.sh        # service status
 
 ## Avatar models
 
-- Four **CC0** VRoid sample VRMs (Shino, Victoria, Vita, Vivi) are bundled.
+- Four VRoid sample VRMs are bundled: Shino, Victoria and Vivi are **CC0**; Vita uses VRoid's official `AvatarSample_A` sample model (VRoid sample model terms, not CC0 — see [CREDITS](frontend/public/models/CREDITS.md)).
 - Import any VRM 0.x/1.0 model via **Import VRM model** in the character picker UI.
 - **DeepSeek-chan / 大肥鱼 (`deepseek-chan.vrm`) is NOT bundled** — it is a community fan model licensed under
   **CC BY-NC-SA 4.0 (non-commercial)**.

@@ -1,0 +1,84 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (e.g. v1.0.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    name: Build MIRU.app and publish release
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Determine version
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.version }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          case "$TAG" in
+            v*) ;;
+            *) TAG="v$TAG" ;;
+          esac
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build bundled MIRU.app
+        env:
+          MIRU_VERSION: ${{ steps.ver.outputs.version }}
+          MIRU_BUILD: ${{ github.run_number }}
+          MIRU_ARCH: arm64
+        run: scripts/build-app.sh --bundle
+
+      - name: Package release asset
+        id: pkg
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.ver.outputs.version }}"
+          ZIP="MIRU-${VERSION}-macOS-arm64.zip"
+          ditto -c -k --keepParent MIRU.app "$ZIP"
+          shasum -a 256 "$ZIP" > "$ZIP.sha256"
+          ls -lh "$ZIP" "$ZIP.sha256"
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.ver.outputs.tag }}"
+          VERSION="${{ steps.ver.outputs.version }}"
+          ZIP="${{ steps.pkg.outputs.zip }}"
+          sed "s/{{VERSION}}/${VERSION}/g" .github/release-notes.md > release-notes.md
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" "$ZIP.sha256" --clobber -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "$ZIP" "$ZIP.sha256" \
+              -R "$GITHUB_REPOSITORY" \
+              --title "MIRU ${VERSION}" \
+              --notes-file release-notes.md
+          fi

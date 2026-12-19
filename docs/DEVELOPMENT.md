@@ -75,6 +75,13 @@ scripts/stop.sh backend && scripts/start-backend.sh   # 只重启后端
 - 重新生成 `licenses/frontend-dependencies.txt` / `licenses/backend-dependencies.txt`，并把新的许可原文放到
   `licenses/`，同步更新 `THIRD_PARTY_NOTICES.md`。
 
+## 发布桌面应用
+
+- 发布版应用使用 `scripts/build-app.sh --bundle` 构建（需要先 `cd frontend && npm ci && npm run build`），会把 `backend/`（不含 tests/缓存）、`scripts/`、`licenses/`、`frontend/dist/`、`LICENSE`、`THIRD_PARTY_NOTICES.md` 打包进 `MIRU.app/Contents/Resources/app`，并排除未内置的大肥鱼文件；用户数据与模型不打包。
+- 发布版启动时会把上述运行时载荷释放到工作目录 `~/MIRU`（`MIRU_HOME` 可覆盖）并写入 `runtime/bundle_version`，再由界面调用 `deploy.sh`（带 `MIRU_BUNDLED_FRONTEND=1` 跳过前端构建）与启动脚本。
+- 推送 `v*` 标签或手动运行 GitHub Actions `Release` workflow 会自动构建并发布 `MIRU-<版本>-macOS-arm64.zip`（ad-hoc 签名，未公证）与 `.sha256` 到 GitHub Releases；发布说明模板在 `.github/release-notes.md`。
+- 修改启动器后请在本地验证：`scripts/build-app.sh --bundle`，复制 `MIRU.app` 到临时目录并在空工作目录（`MIRU_HOME=/tmp/...`）启动，确认自动释放与界面正常。
+
 ## 提交规范
 
 - 提交前运行 [TESTING.md](TESTING.md) 中的前端构建与后端单测。

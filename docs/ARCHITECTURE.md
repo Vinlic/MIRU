@@ -41,7 +41,7 @@ miru/                      # 仓库根目录
 │   ├── tests/             # 单元测试（含 test_library.py：导入/校验/布料判定解析/持久化）
 │   └── requirements.txt
 ├── frontend/
-│   ├── public/models/     # 4 个 CC0 VRM 角色 + CREDITS.md + profiles/（内置角色的布料区域分析档案；大肥鱼不随仓库分发）
+│   ├── public/models/     # 4 个内置 VRM 角色（3 CC0 + AvatarSample_A）+ CREDITS.md + profiles/（内置角色的布料区域分析档案；大肥鱼不随仓库分发）
 │   ├── public/characters/ # 角色选择器缩略图（由本项目渲染截图）
 │   ├── public/hand/       # MediaPipe Hand Landmarker（模型 + WASM，Apache-2.0）与 WebXR generic-hand 蒙皮手模型 left/right.glb（MIT）
 │   ├── src/
@@ -54,7 +54,7 @@ miru/                      # 仓库根目录
 ├── scripts/
 │   ├── deploy.sh / setup.sh / start.sh / start-model.sh / start-backend.sh / stop.sh / status.sh
 │   ├── fetch_models.py    # 从 HF 镜像（默认 hf-mirror，失败回退 ModelScope）多线程/断点续传下载语音模型与 Qwen4 GGUF（SHA-256 校验，MIRU_PROGRESS 实时进度）
-│   └── fetch_avatars.py   # 重新下载 4 个 CC0 VRM（大肥鱼见 docs/VRM_MODELS.md）
+│   └── fetch_avatars.py   # 重新下载 3 个 CC0 VRM（AvatarSample_A 随仓库分发；大肥鱼见 docs/VRM_MODELS.md）
 ├── docs/                  # 用户文档、界面截图与 ASR 评测报告
 ├── data/
 │   ├── characters.json    # 内置角色设定的自定义覆盖（首次保存时生成；已 .gitignore）
