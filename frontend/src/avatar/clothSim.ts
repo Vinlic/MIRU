@@ -90,17 +90,17 @@ export interface FabricPhysics {
  * the cloth sag back under gravity instead of snapping like a rubber band.
  */
 export const FABRIC_PHYSICS: Record<ClothFabric, FabricPhysics> = {
-  chiffon: { gravity: -2.4, damping: 0.965, anchor: 0.006, structK: 0.74, bendK: 0.24, tearDist: 0.38 },
-  lace: { gravity: -2.8, damping: 0.96, anchor: 0.0065, structK: 0.77, bendK: 0.28, tearDist: 0.39 },
-  silk: { gravity: -3.4, damping: 0.95, anchor: 0.007, structK: 0.8, bendK: 0.3, tearDist: 0.4 },
-  knit: { gravity: -3.8, damping: 0.94, anchor: 0.008, structK: 0.7, bendK: 0.24, tearDist: 0.42 },
-  cotton: { gravity: -4.6, damping: 0.925, anchor: 0.009, structK: 0.85, bendK: 0.38, tearDist: 0.44 },
-  linen: { gravity: -4.8, damping: 0.92, anchor: 0.009, structK: 0.87, bendK: 0.42, tearDist: 0.45 },
-  pleated: { gravity: -5.0, damping: 0.915, anchor: 0.0095, structK: 0.9, bendK: 0.5, tearDist: 0.46 },
-  wool: { gravity: -5.6, damping: 0.9, anchor: 0.01, structK: 0.93, bendK: 0.58, tearDist: 0.48 },
-  denim: { gravity: -6.4, damping: 0.89, anchor: 0.011, structK: 0.95, bendK: 0.64, tearDist: 0.5 },
-  leather: { gravity: -7.0, damping: 0.88, anchor: 0.012, structK: 0.96, bendK: 0.7, tearDist: 0.52 },
-  other: { gravity: -4.4, damping: 0.925, anchor: 0.009, structK: 0.84, bendK: 0.38, tearDist: 0.44 },
+  chiffon: { gravity: -2.4, damping: 0.965, anchor: 0.006, structK: 0.045, bendK: 0.015, tearDist: 0.38 },
+  lace: { gravity: -2.8, damping: 0.96, anchor: 0.0065, structK: 0.05, bendK: 0.017, tearDist: 0.39 },
+  silk: { gravity: -3.4, damping: 0.95, anchor: 0.007, structK: 0.052, bendK: 0.018, tearDist: 0.4 },
+  knit: { gravity: -3.8, damping: 0.94, anchor: 0.008, structK: 0.042, bendK: 0.015, tearDist: 0.42 },
+  cotton: { gravity: -4.6, damping: 0.925, anchor: 0.009, structK: 0.06, bendK: 0.022, tearDist: 0.44 },
+  linen: { gravity: -4.8, damping: 0.92, anchor: 0.009, structK: 0.063, bendK: 0.024, tearDist: 0.45 },
+  pleated: { gravity: -5.0, damping: 0.915, anchor: 0.0095, structK: 0.066, bendK: 0.026, tearDist: 0.46 },
+  wool: { gravity: -5.6, damping: 0.9, anchor: 0.01, structK: 0.075, bendK: 0.03, tearDist: 0.48 },
+  denim: { gravity: -6.4, damping: 0.89, anchor: 0.011, structK: 0.085, bendK: 0.035, tearDist: 0.5 },
+  leather: { gravity: -7.0, damping: 0.88, anchor: 0.012, structK: 0.096, bendK: 0.04, tearDist: 0.52 },
+  other: { gravity: -4.4, damping: 0.925, anchor: 0.009, structK: 0.06, bendK: 0.022, tearDist: 0.44 },
 };
 
 /** Pick simulation parameters for a cloth part (with name-based fallback for legacy profiles). */
@@ -134,6 +134,16 @@ const TEAR_RADIUS = 0.085; // world-space patch torn off around the pinch
 // at the bust/hips, so even a 1-2 mm inward drift lets skin poke through; the
 // clamp keeps every free particle at least this far outside the skinned surface.
 const OUTWARD_SKIN_MARGIN = 0.0015;
+// Actual body-skin radial profile (sampled body skin vertices binned around
+// the hips axis). Cloth is kept outside this profile instead of outside its
+// own skinned rest shape, so loose garments can hang/drape inward naturally
+// without forming a stiff flared shell, while skin still cannot poke through.
+const BODY_SAMPLE_CELL = 0.013;
+const BODY_GRID_Y_BIN = 0.02;
+const BODY_GRID_Y_MAX = 2.4;
+const BODY_GRID_ANG = 48;
+const BODY_CLEARANCE = 0.005;
+const BODY_INNER_LAYER_MARGIN = 0.012;
 const TEAR_MAX_SHARDS = 18;
 const WARMUP_STEPS = 14;
 
@@ -305,6 +315,101 @@ interface BodyColliders {
   bodyN: number;
 }
 
+/** Fill a radial body profile grid from sampled body-skin world positions. */
+function fillBodyProfile(axisX: number, axisZ: number, samplePos: Float32Array, grid: Float32Array): void {
+  grid.fill(0);
+  const ANG = BODY_GRID_ANG;
+  const yBins = Math.ceil(BODY_GRID_Y_MAX / BODY_GRID_Y_BIN);
+  const n = samplePos.length / 3;
+  for (let i = 0; i < n; i++) {
+    const i3 = i * 3;
+    const y = samplePos[i3 + 1];
+    if (y < 0 || y >= BODY_GRID_Y_MAX) continue;
+    const dx = samplePos[i3] - axisX;
+    const dz = samplePos[i3 + 2] - axisZ;
+    const r = Math.sqrt(dx * dx + dz * dz);
+    let ang = Math.atan2(dx, dz);
+    if (ang < 0) ang += Math.PI * 2;
+    const yb = Math.floor(y / BODY_GRID_Y_BIN);
+    const ab = Math.floor((ang / (Math.PI * 2)) * ANG) % ANG;
+    const idx = yb * ANG + ab;
+    if (idx >= 0 && idx < grid.length && r > grid[idx]) grid[idx] = r;
+  }
+  // Fill empty angular bins in each row by linear interpolation between the
+  // nearest sampled bins so the radial profile is smooth and stable as cloth
+  // moves between bins (no sudden radius jumps). Sparse rows with a single
+  // sample are treated as a circle.
+  for (let yb = 0; yb < yBins; yb++) {
+    const base = yb * ANG;
+    let first = -1;
+    let count = 0;
+    for (let a = 0; a < ANG; a++) {
+      if (grid[base + a] > 0) {
+        if (first < 0) first = a;
+        count++;
+      }
+    }
+    if (first < 0) continue;
+    if (count === 1) {
+      const v = grid[base + first];
+      for (let a = 0; a < ANG; a++) grid[base + a] = v;
+      continue;
+    }
+    let prev = first;
+    let prevStep = 0;
+    for (let step = 1; step <= ANG; step++) {
+      const a = (first + step) % ANG;
+      if (grid[base + a] <= 0) continue;
+      const gap = step - prevStep;
+      if (gap > 1) {
+        const v0 = grid[base + prev];
+        const v1 = grid[base + a];
+        for (let k = 1; k < gap; k++) {
+          const t = k / gap;
+          grid[base + ((prev + k) % ANG)] = v0 * (1 - t) + v1 * t;
+        }
+      }
+      prev = a;
+      prevStep = step;
+    }
+  }
+}
+
+/** Bilinear (angle + height) lookup in a filled body profile grid. */
+function sampleBodyProfile(
+  grid: Float32Array,
+  axisX: number,
+  axisZ: number,
+  x: number,
+  y: number,
+  z: number,
+): number {
+  if (y < 0 || y >= BODY_GRID_Y_MAX) return 0;
+  const ANG = BODY_GRID_ANG;
+  const yBins = Math.ceil(BODY_GRID_Y_MAX / BODY_GRID_Y_BIN);
+  const dx = x - axisX;
+  const dz = z - axisZ;
+  let ang = Math.atan2(dx, dz);
+  if (ang < 0) ang += Math.PI * 2;
+  const af = (ang / (Math.PI * 2)) * ANG - 0.5;
+  let a0 = Math.floor(af) % ANG;
+  if (a0 < 0) a0 += ANG;
+  const a1 = (a0 + 1) % ANG;
+  const ta = af - Math.floor(af);
+  const rowR = (yb: number): number => {
+    if (yb < 0 || yb >= yBins) return 0;
+    const base = yb * ANG;
+    return grid[base + a0] * (1 - ta) + grid[base + a1] * ta;
+  };
+  const yf = y / BODY_GRID_Y_BIN - 0.5;
+  const y0 = Math.floor(yf);
+  const ty = yf - y0;
+  const r0 = rowR(y0);
+  const r1 = rowR(y0 + 1);
+  if (r0 > 0 && r1 > 0) return r0 * (1 - ty) + r1 * ty;
+  return r0 > 0 ? r0 : r1;
+}
+
 export class ClothSimulation {
   private meshList: THREE.Mesh[] = [];
   private particleMesh: Int16Array;
@@ -322,6 +427,12 @@ export class ClothSimulation {
   private pTearDist: Float32Array = new Float32Array(0);
   /** Max outward displacement for cloth particles hugging non-cloth accessories. */
   private pOutClamp: Float32Array = new Float32Array(0);
+  /** Downsampled body-skin vertices used to build a per-frame radial body profile. */
+  private bodySamples: Array<{ mesh: THREE.Mesh; vertex: number }> = [];
+  private bodySamplePos: Float32Array = new Float32Array(0);
+  private bodyGrid: Float32Array = new Float32Array(0);
+  /** 0 for hidden inner-layer particles that start deep inside the body. */
+  private pBodyActive: Uint8Array = new Uint8Array(0);
   private hasFreeArmCloth = false;
   /** Torn-away particles no longer simulated or rendered in the garment mesh. */
   private dead: Uint8Array = new Uint8Array(0);
@@ -406,16 +517,30 @@ export class ClothSimulation {
       }
       return false;
     };
-    const vertexDriveInfo = (mesh: THREE.Mesh, vertexIndex: number): { role: string; armDriven: boolean } => {
+    // Which arm chain a bone belongs to (1 = left, 2 = right, 0 = unknown/none).
+    const boneArmSide = (bone: THREE.Object3D | undefined): number => {
+      let b: THREE.Object3D | null | undefined = bone;
+      for (let depth = 0; b && depth < 10; depth++, b = b.parent) {
+        const role = roleByBoneUuid.get(b.uuid);
+        if (role && ARM_ROLE_SET.has(role)) return role.startsWith('left') ? 1 : 2;
+        const nm = b.name || '';
+        if (/left|(?:_|^)l(?:[._]|$)|arml\b|handl\b|shoulderl\b|左/i.test(nm)) return 1;
+        if (/right|(?:_|^)r(?:[._]|$)|armr\b|handr\b|shoulderr\b|右/i.test(nm)) return 2;
+      }
+      return 0;
+    };
+    const vertexDriveInfo = (mesh: THREE.Mesh, vertexIndex: number): { role: string; limb: number } => {
       const skinned = mesh as THREE.SkinnedMesh;
-      if (!skinned.isSkinnedMesh || !skinned.skeleton) return { role: 'other', armDriven: false };
+      if (!skinned.isSkinnedMesh || !skinned.skeleton) return { role: 'other', limb: 0 };
       const geo = mesh.geometry as THREE.BufferGeometry;
       const skinIndex = geo.attributes.skinIndex as SkinAttr | undefined;
       const skinWeight = geo.attributes.skinWeight as SkinAttr | undefined;
-      if (!skinIndex || !skinWeight) return { role: 'other', armDriven: false };
+      if (!skinIndex || !skinWeight) return { role: 'other', limb: 0 };
       const totals = new Map<string, number>();
       let total = 0;
       let armWeight = 0;
+      let leftArmWeight = 0;
+      let rightArmWeight = 0;
       let bestBone: THREE.Object3D | undefined;
       let bestW = 0;
       for (let k = 0; k < 4; k++) {
@@ -426,7 +551,12 @@ export class ClothSimulation {
         const role = bone ? roleByBoneUuid.get(bone.uuid) ?? 'other' : 'other';
         totals.set(role, (totals.get(role) ?? 0) + w);
         total += w;
-        if (armDrivenBone(bone)) armWeight += w;
+        if (armDrivenBone(bone)) {
+          armWeight += w;
+          const side = boneArmSide(bone);
+          if (side === 1) leftArmWeight += w;
+          else if (side === 2) rightArmWeight += w;
+        }
         if (w > bestW) {
           bestW = w;
           bestBone = bone;
@@ -440,7 +570,11 @@ export class ClothSimulation {
           best = role;
         }
       }
-      return { role: best, armDriven: total > 0 && armWeight >= total * 0.5 };
+      let limb = 0;
+      if (total > 0 && armWeight >= total * 0.5) {
+        limb = leftArmWeight >= rightArmWeight && leftArmWeight > 0 ? 1 : rightArmWeight > 0 ? 2 : 1;
+      }
+      return { role: best, limb };
     };
     vrm.scene.updateMatrixWorld(true);
     const hipsWorld = new THREE.Vector3();
@@ -464,6 +598,21 @@ export class ClothSimulation {
     // camera and clamp cloth particles around them so they cannot bulge outward
     // across the accessory surface.
     const accessoryPoints: number[] = [];
+    // Count how many meshes use each material: polygonOffset is only safe on
+    // materials exclusive to the accessory mesh. Biasing a material shared
+    // with cloth/body layers (e.g. Dafeiyu's Material_lower_body used by the
+    // skirt, lower body and whale tail) makes the shared layers intersect
+    // unevenly and shows dark see-through lines across the garment.
+    const matMeshCount = new Map<THREE.Material, number>();
+    for (const m of meshes) {
+      const mats = (Array.isArray(m.material) ? m.material : [m.material]).filter(Boolean) as THREE.Material[];
+      const seen = new Set<THREE.Material>();
+      for (const mat of mats) {
+        if (seen.has(mat)) continue;
+        seen.add(mat);
+        matMeshCount.set(mat, (matMeshCount.get(mat) ?? 0) + 1);
+      }
+    }
     for (const p of profile.parts || []) {
       if (!p || p.cloth || (p.role !== 'accessory' && p.role !== 'other')) continue;
       if (!Array.isArray(p.vertex_ranges) || p.vertex_ranges.length === 0) continue;
@@ -484,9 +633,11 @@ export class ClothSimulation {
       if (verts.length === 0) continue;
       const mats = (Array.isArray(m.material) ? m.material : [m.material]).filter(Boolean) as THREE.Material[];
       for (const mat of mats) {
-        // A strong negative bias keeps the accessory drawn in front of cloth
-        // that moved a few centimetres in front of it (e.g. blouse folds over
-        // a bow tie); far larger separations (a hand in front) still occlude.
+        // A strong negative bias keeps an exclusive accessory material drawn in
+        // front of cloth that moved a few centimetres in front of it (e.g. a
+        // blouse fold over a bow tie); far larger separations still occlude.
+        // Shared materials are skipped (see matMeshCount above).
+        if ((matMeshCount.get(mat) ?? 0) > 1) continue;
         mat.polygonOffset = true;
         mat.polygonOffsetFactor = -50;
         mat.polygonOffsetUnits = -50;
@@ -502,6 +653,109 @@ export class ClothSimulation {
     const ACC_GUARD_RADIUS = 0.045;
     const ACC_GUARD_RADIUS2 = ACC_GUARD_RADIUS * ACC_GUARD_RADIUS;
     const GUARD_MAX_OUTWARD = 0;
+
+    // ---- Body-skin radial samples ------------------------------------------
+    // Downsample skin material vertices on a world-space grid so the body
+    // profile can be rebuilt cheaply every frame as the character poses.
+    // Vertices dominated by arm/shoulder bones are skipped: arms moving in
+    // front of the torso would otherwise dominate the radial profile and
+    // balloon body cloth outward (sleeves collide with arm capsules instead).
+    const bodySamples: Array<{ mesh: THREE.Mesh; vertex: number }> = [];
+    {
+      const seenCells = new Set<number>();
+      const ARM_BONE_RE = /upperarm|lowerarm|hand|shoulder/i;
+      const maxTorsoRadius = 0.26 * this.scale;
+      // Only torso/leg/neck humanoid bones belong to the body profile. Extra
+      // bones (tail, wings, ears, hair, accessories) can swing far from the
+      // torso and must never inflate the radial profile and push cloth out.
+      const allowedBodyBones = new Set<THREE.Object3D>();
+      for (const name of [
+        'hips',
+        'spine',
+        'chest',
+        'upperChest',
+        'neck',
+        'leftUpperLeg',
+        'rightUpperLeg',
+        'leftLowerLeg',
+        'rightLowerLeg',
+        'leftFoot',
+        'rightFoot',
+      ] as const) {
+        const b = this.rawBones.get(name);
+        if (b) allowedBodyBones.add(b);
+      }
+      for (const m of meshes) {
+        if (/face|head|hair|eye/i.test(m.name || '')) continue;
+        const mats = (Array.isArray(m.material) ? m.material : [m.material]).filter(Boolean) as THREE.Material[];
+        const matNames = mats.map((x) => x.name || '').join(' ');
+        if (!/skin/i.test(matNames)) continue;
+        if (/face|head|eye|hair/i.test(matNames)) continue;
+        const pa = m.geometry?.attributes?.position as THREE.BufferAttribute | undefined;
+        if (!pa) continue;
+        const sm = m as THREE.SkinnedMesh;
+        const skinIndex = sm.isSkinnedMesh ? (m.geometry.attributes.skinIndex as THREE.BufferAttribute | undefined) : undefined;
+        const skinWeight = sm.isSkinnedMesh ? (m.geometry.attributes.skinWeight as THREE.BufferAttribute | undefined) : undefined;
+        const bones = sm.isSkinnedMesh ? sm.skeleton?.bones : undefined;
+        const armBone: boolean[] = [];
+        if (bones) for (const b of bones) armBone.push(ARM_BONE_RE.test(b.name || ''));
+        const hasSkinInfo = !!(skinIndex && skinWeight && bones && bones.length > 0);
+        // Baked arm/hand skin sub-meshes only reference arm/finger/Root bones;
+        // skip any mesh with no torso/leg bone in its skeleton.
+        if (hasSkinInfo && bones) {
+          if (allowedBodyBones.size > 0) {
+            if (!bones.some((b) => allowedBodyBones.has(b))) continue;
+          } else if (!bones.some((b) => /hips|spine|chest|upperleg|lowerleg|foot|toe/i.test(b.name || ''))) {
+            continue;
+          }
+        }
+        for (let vi = 0; vi < pa.count; vi++) {
+          if (hasSkinInfo && skinIndex && skinWeight && bones) {
+            const i0 = skinIndex.getX(vi);
+            const i1 = skinIndex.getY(vi);
+            const i2 = skinIndex.getZ(vi);
+            const i3 = skinIndex.getW(vi);
+            const w0 = skinWeight.getX(vi);
+            const w1 = skinWeight.getY(vi);
+            const w2 = skinWeight.getZ(vi);
+            const w3 = skinWeight.getW(vi);
+            let best = 0;
+            let bestIdx = i0;
+            if (w1 > best) { best = w1; bestIdx = i1; }
+            if (w2 > best) { best = w2; bestIdx = i2; }
+            if (w3 > best) { best = w3; bestIdx = i3; }
+            if (bestIdx >= bones.length) continue;
+            const dominantBone = bones[bestIdx];
+            if (allowedBodyBones.size > 0) {
+              if (!allowedBodyBones.has(dominantBone)) continue;
+            } else {
+              if (armBone[bestIdx]) continue;
+              // Vertices weighted only to the scene root (baked hand/finger bits)
+              // are not part of the torso surface.
+              if (/^root$|^origin$/i.test(dominantBone.name || '')) continue;
+            }
+          }
+          m.getVertexPosition(vi, tmp);
+          tmp.applyMatrix4(m.matrixWorld);
+          // Non-skinned fallback: skip vertices far from the torso axis at rest.
+          if (!hasSkinInfo) {
+            const rdx = tmp.x - hipsWorld.x;
+            const rdz = tmp.z - hipsWorld.z;
+            if (Math.sqrt(rdx * rdx + rdz * rdz) > maxTorsoRadius) continue;
+          }
+          const cx = Math.floor(tmp.x / BODY_SAMPLE_CELL);
+          const cy = Math.floor(tmp.y / BODY_SAMPLE_CELL);
+          const cz = Math.floor(tmp.z / BODY_SAMPLE_CELL);
+          const key = ((cx + 512) * 2048 + (cy + 512)) * 2048 + (cz + 512);
+          if (seenCells.has(key)) continue;
+          seenCells.add(key);
+          bodySamples.push({ mesh: m, vertex: vi });
+        }
+      }
+    }
+    this.bodySamples = bodySamples;
+    this.bodySamplePos = new Float32Array(bodySamples.length * 3);
+    this.bodyGrid = new Float32Array(Math.ceil(BODY_GRID_Y_MAX / BODY_GRID_Y_BIN) * BODY_GRID_ANG);
 
     // ---- Build particles and part metadata --------------------------------
     const particleMeshIdx: number[] = [];
@@ -527,6 +781,8 @@ export class ClothSimulation {
       restMinY: number;
       restMaxY: number;
       physics: FabricPhysics;
+      vParticle?: Uint32Array;
+      vWeight?: Float32Array;
     }> = [];
 
     for (const part of clothParts) {
@@ -609,7 +865,23 @@ export class ClothSimulation {
         return false;
       };
 
-      const physics = resolveFabricPhysics(part);
+      const basePhysics = resolveFabricPhysics(part);
+      // Loose hanging garments (skirts, dresses, capes, ribbons, aprons) use
+      // softer distance constraints so they drape and settle slowly instead of
+      // snapping back like elastic sheets; fitted tops/sleeves keep full grip.
+      const isLoose =
+        part.role === 'skirt' ||
+        part.role === 'dress' ||
+        part.role === 'cape' ||
+        part.role === 'ribbon' ||
+        part.role === 'apron';
+      const physics: FabricPhysics = isLoose
+        ? {
+            ...basePhysics,
+            structK: basePhysics.structK * 0.12,
+            bendK: basePhysics.bendK * 0.12,
+          }
+        : basePhysics;
       const pIndices: number[] = [];
       for (const local of sampled) {
         const base = particleMeshIdx.length;
@@ -619,10 +891,14 @@ export class ClothSimulation {
         particleMeshIdx.push(mi);
         particleVertexIdx.push(verts[local]);
         particleRest.push(x, y, z);
-        const armDriven = vertexDriveInfo(mesh, verts[local]).armDriven;
+        const limb = vertexDriveInfo(mesh, verts[local]).limb;
+        const armDriven = limb !== 0;
         const pinned = isPinned(x, y, z, armDriven) ? 1 : 0;
         particlePinned.push(pinned);
-        particleArmDriven.push(armDriven ? 1 : 0);
+        // Limb id: 0 = torso cloth, 1 = left arm, 2 = right arm. Edges never
+        // cross limb ids so opposite arms/sleeves cannot tug each other when
+        // one arm is raised.
+        particleArmDriven.push(limb);
         particleGravity.push(physics.gravity);
         particleDamping.push(physics.damping);
         // Fitted upper garments (tops / dress bodices) hug the torso with a
@@ -683,6 +959,34 @@ export class ClothSimulation {
     this.pArmDriven = Uint8Array.from(particleArmDriven);
     this.pTearDist = Float32Array.from(particleTearDist);
     this.pOutClamp = Float32Array.from(particleOutClamp);
+    // Hidden inner-layer particles (rest geometry well inside the body) must
+    // not be ejected by the body profile; let them follow anchors/edges.
+    if (this.bodySamples.length > 0 && particleRest.length > 0) {
+      const restSamplePos = new Float32Array(bodySamples.length * 3);
+      for (let i = 0; i < bodySamples.length; i++) {
+        const s = bodySamples[i];
+        s.mesh.getVertexPosition(s.vertex, tmp);
+        tmp.applyMatrix4(s.mesh.matrixWorld);
+        restSamplePos[i * 3] = tmp.x;
+        restSamplePos[i * 3 + 1] = tmp.y;
+        restSamplePos[i * 3 + 2] = tmp.z;
+      }
+      const restGrid = new Float32Array(Math.ceil(BODY_GRID_Y_MAX / BODY_GRID_Y_BIN) * BODY_GRID_ANG);
+      fillBodyProfile(hipsWorld.x, hipsWorld.z, restSamplePos, restGrid);
+      const active = new Uint8Array(particleRest.length / 3);
+      for (let i = 0; i < active.length; i++) {
+        const i3 = i * 3;
+        const x = particleRest[i3];
+        const y = particleRest[i3 + 1];
+        const z = particleRest[i3 + 2];
+        const r = Math.hypot(x - hipsWorld.x, z - hipsWorld.z);
+        const bodyR = sampleBodyProfile(restGrid, hipsWorld.x, hipsWorld.z, x, y, z);
+        active[i] = bodyR > 0.02 && r < bodyR - BODY_INNER_LAYER_MARGIN ? 0 : 1;
+      }
+      this.pBodyActive = active;
+    } else {
+      this.pBodyActive = new Uint8Array(particleRest.length / 3).fill(1);
+    }
     this.dead = new Uint8Array(this.particleCount);
     const particlePartArr: number[] = new Array(this.particleCount).fill(0);
     partSeeds.forEach((seed, si) => {
@@ -699,6 +1003,16 @@ export class ClothSimulation {
         k: new Float32Array(0),
       };
       return;
+    }
+
+    // ---- Per-vertex weights from nearest particles (needed for mesh edges) --
+    for (const seed of partSeeds) {
+      const nVerts = seed.verts.length;
+      const vParticle = new Uint32Array(nVerts * 4);
+      const vWeight = new Float32Array(nVerts * 4);
+      assignWeights(seed.vertRest, nVerts, this.rest, seed.pIndices, vParticle, vWeight);
+      seed.vParticle = vParticle;
+      seed.vWeight = vWeight;
     }
 
     // ---- Distance constraints between neighbouring particles --------------
@@ -718,9 +1032,8 @@ export class ClothSimulation {
     // ---- Per-vertex weights from nearest particles + material patches ------
     for (const seed of partSeeds) {
       const nVerts = seed.verts.length;
-      const vParticle = new Uint32Array(nVerts * 4);
-      const vWeight = new Float32Array(nVerts * 4);
-      assignWeights(seed.vertRest, nVerts, this.rest, seed.pIndices, vParticle, vWeight);
+      const vParticle = seed.vParticle!;
+      const vWeight = seed.vWeight!;
 
       // Patch all materials on this mesh (base + MToon outline etc.).
       const mats = Array.isArray(seed.mesh.material) ? seed.mesh.material : [seed.mesh.material];
@@ -1009,8 +1322,13 @@ export class ClothSimulation {
       n++;
     };
     add('hips', null, 0.112);
-    add('spine', 'chest', 0.1);
-    add('chest', 'neck', 0.095);
+    // When sampled body skin is available the radial body profile guards the
+    // torso more accurately than fat capsules (which inflated fitted tops and
+    // pushed collars upward). Keep torso capsules only as a fallback.
+    if (this.bodySamples.length === 0) {
+      add('spine', 'chest', 0.1);
+      add('chest', 'neck', 0.095);
+    }
     add('leftUpperLeg', 'leftLowerLeg', 0.068);
     add('leftLowerLeg', 'leftFoot', 0.05);
     add('rightUpperLeg', 'rightLowerLeg', 0.068);
@@ -1025,10 +1343,33 @@ export class ClothSimulation {
     c.n = n;
   }
 
+  /** Rebuild the radial body profile (max body radius per y/angle bin). */
+  private updateBodyGrid(): void {
+    const c = this.colliders;
+    const grid = this.bodyGrid;
+    grid.fill(0);
+    if (this.bodySamples.length === 0 || c.n === 0) return;
+    const axisX = c.ax[0];
+    const axisZ = c.az[0];
+    const v = this.tmpV;
+    const samplePos = this.bodySamplePos;
+    for (let i = 0; i < this.bodySamples.length; i++) {
+      const s = this.bodySamples[i];
+      s.mesh.getVertexPosition(s.vertex, v);
+      v.applyMatrix4(s.mesh.matrixWorld);
+      const i3 = i * 3;
+      samplePos[i3] = v.x;
+      samplePos[i3 + 1] = v.y;
+      samplePos[i3 + 2] = v.z;
+    }
+    fillBodyProfile(axisX, axisZ, samplePos, grid);
+  }
+
   private simulateStep(dt: number, probes: ClothProbe[] | null): void {
     if (this.particleCount === 0) return;
     this.particleWorldPositions();
     this.updateColliders();
+    this.updateBodyGrid();
 
     const h = dt / SUBSTEPS;
     const h2 = h * h;
@@ -1105,8 +1446,11 @@ export class ClothSimulation {
           // so they track the torso / moving arms without lagging or bouncing.
           const d2 = dx * dx + dy * dy + dz * dz;
           const baseAnchor = anchorArr[i];
+          // Loose cloth keeps full shape memory near rest (< 2.5 cm) but yields
+          // strongly once pulled further, so it drapes and settles back under
+          // gravity instead of snapping back like an elastic sheet.
           const falloff =
-            baseAnchor >= 0.02 || d2 <= 0.0016 ? 1 : Math.max(0.3, 0.04 / Math.sqrt(d2));
+            baseAnchor >= 0.02 || d2 <= 0.0009 ? 1 : Math.max(0.12, 0.03 / Math.sqrt(d2));
           const anchor = baseAnchor * falloff;
           pos[i3] += dx * anchor;
           pos[i3 + 1] += dy * anchor;
@@ -1226,14 +1570,20 @@ export class ClothSimulation {
           }
         }
 
-        // Body-skin guard: cloth may slide/tangent/outward, but never sink
-        // inward past the skinned garment surface (measured radially from the
-        // body axis through the hips). Without this, light cloth settling or a
-        // grabbed patch can slip inside the body mesh and show skin through
-        // fitted tops / dresses.
+        // Body-skin guard. When sampled body skin is available, keep outer
+        // garment particles outside the actual body radial profile (+ small
+        // clearance) around the hips axis: loose garments can then drape/hang
+        // inward instead of being frozen to their flared skinned shape, while
+        // skin can never poke through fitted cloth. Guarded particles (near
+        // accessories) also clamp to at most the skinned garment radius so
+        // they never bulge over bows. If no skin samples exist, fall back to
+        // the old skinned-surface clamp.
         if (c.n > 0) {
           const axisX = c.ax[0];
           const axisZ = c.az[0];
+          const hasBodyGrid = this.bodySamples.length > 0;
+          const grid = this.bodyGrid;
+          const bodyActive = this.pBodyActive;
           for (let i = 0; i < N; i++) {
             if (dead[i] || pinned[i]) continue;
             const i3 = i * 3;
@@ -1242,29 +1592,46 @@ export class ClothSimulation {
             const ax = sx - axisX;
             const az = sz - axisZ;
             const rr = Math.sqrt(ax * ax + az * az);
-            if (rr < 1e-4) continue;
-            const dirx = ax / rr;
-            const dirz = az / rr;
-            const rel = (pos[i3] - sx) * dirx + (pos[i3 + 2] - sz) * dirz;
-            const maxOut = outClampArr[i];
-            const guarded = Number.isFinite(maxOut);
-            // Guarded cloth (behind a bow / brooch / accessory) stays exactly at
-            // the skinned garment radius so the accessory layer keeps showing
-            // over it; ordinary cloth may slide but not sink into the body.
-            const minRel = guarded ? 0 : OUTWARD_SKIN_MARGIN;
-            if (rel < minRel) {
-              const push = minRel - rel;
-              pos[i3] += dirx * push;
-              pos[i3 + 2] += dirz * push;
-              // Absorb the normal velocity component (keep tangential sliding).
-              prev[i3] += dirx * push;
-              prev[i3 + 2] += dirz * push;
-            } else if (rel > maxOut) {
-              const back = rel - maxOut;
-              pos[i3] -= dirx * back;
-              pos[i3 + 2] -= dirz * back;
-              prev[i3] -= dirx * back;
-              prev[i3 + 2] -= dirz * back;
+            if (rr > 1e-4) {
+              const dirx = ax / rr;
+              const dirz = az / rr;
+              let rel = (pos[i3] - sx) * dirx + (pos[i3 + 2] - sz) * dirz;
+              const maxOut = outClampArr[i];
+              if (Number.isFinite(maxOut) && rel > maxOut) {
+                const back = rel - maxOut;
+                pos[i3] -= dirx * back;
+                pos[i3 + 2] -= dirz * back;
+                prev[i3] -= dirx * back;
+                prev[i3 + 2] -= dirz * back;
+                rel = maxOut;
+              }
+              if (!hasBodyGrid && rel < OUTWARD_SKIN_MARGIN) {
+                const push = OUTWARD_SKIN_MARGIN - rel;
+                pos[i3] += dirx * push;
+                pos[i3 + 2] += dirz * push;
+                prev[i3] += dirx * push;
+                prev[i3 + 2] += dirz * push;
+              }
+            }
+            if (hasBodyGrid && !armArr[i] && bodyActive[i]) {
+              const px = pos[i3];
+              const py = pos[i3 + 1];
+              const pz = pos[i3 + 2];
+              const dx = px - axisX;
+              const dz = pz - axisZ;
+              const rp = Math.sqrt(dx * dx + dz * dz);
+              if (rp < 1e-4) continue;
+              const bodyR = sampleBodyProfile(grid, axisX, axisZ, px, py, pz);
+              const minR = bodyR + BODY_CLEARANCE;
+              if (bodyR > 0 && rp < minR) {
+                const push = minR - rp;
+                const dirx = dx / rp;
+                const dirz = dz / rp;
+                pos[i3] += dirx * push;
+                pos[i3 + 2] += dirz * push;
+                prev[i3] += dirx * push;
+                prev[i3 + 2] += dirz * push;
+              }
             }
           }
         }
@@ -1910,9 +2277,11 @@ function buildNeighborEdges(
         ea.push(a);
         eb.push(b);
         er.push(cand[c].d);
-        // Longer edges are softer (bending-like), short edges stay crisp.
-        const bendT = Math.max(0, Math.min(1, (cand[c].d - p.cell * 0.85) / (p.cell * 1.1)));
-        ek.push(p.structK + (p.bendK - p.structK) * bendT);
+        // The 3 nearest neighbours act as structural (inextensible) threads;
+        // wider neighbours are very soft bending/shear springs so cloth can
+        // drape, fold and stay deformed instead of snapping back elastically.
+        const rankT = c < 3 ? 0 : 1;
+        ek.push(p.structK + (p.bendK - p.structK) * rankT);
       }
       if (cand.length === 0 && i === p.start) {
         // Degenerate single-particle part: no constraints needed.
@@ -2007,6 +2376,9 @@ function buildNeighborEdges(
         ea.push(a);
         eb.push(b);
         er.push(Math.sqrt(bd2));
+        // Bridge links are suspension struts (must stay stiff): they keep
+        // separately sampled clusters hanging from the pinned band instead of
+        // sliding off and collapsing.
         ek.push(info ? info.structK : 0.85);
         unionRoot(a, b);
       }
