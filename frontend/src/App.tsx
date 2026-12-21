@@ -69,6 +69,10 @@ const AMBIENT_SNAP_THRESHOLD = 0.025;
 // Replay frames are full JPEG data URLs kept in page memory; only retain them
 // for the most recent ambient replies so long sessions don't grow unbounded.
 const AMBIENT_REPLAY_KEEP = 12;
+// Default pause after a proactive reply finishes generating before the next
+// ambient batch is submitted; gives the previous utterance time to finish and
+// leaves a natural gap while she keeps observing. Overridable via /api/config.
+const AMBIENT_REPLY_PAUSE_MS_DEFAULT = 3500;
 
 function pruneAmbientFrames(msgs: ChatMessage[]): ChatMessage[] {
   let seen = 0;
@@ -1363,10 +1367,12 @@ export default function App() {
         case 'ambient_skip': {
           ambientInFlightRef.current = false;
           ambientInFlightFramesRef.current = null;
-          ambientCooldownUntilRef.current =
-            ev.reason === 'cooldown' && typeof ev.next_in === 'number' && ev.next_in > 0
-              ? Date.now() + ev.next_in * 1000
-              : 0;
+          if (ev.reason === 'cooldown' && typeof ev.next_in === 'number' && ev.next_in > 0) {
+            ambientCooldownUntilRef.current = Math.max(
+              ambientCooldownUntilRef.current,
+              Date.now() + ev.next_in * 1000,
+            );
+          }
           maybeSendAmbientRef.current();
           flushTouchRoundRef.current();
           break;
@@ -1596,6 +1602,20 @@ export default function App() {
           const finalControls = m?.controls;
           const existingId = stream.assistantId;
           const wasAmbient = Boolean(m?.ambient || ev.ambient || stream.ambient);
+          if (wasAmbient) {
+            // Leave a natural pause after this reply instead of immediately
+            // firing the next observation; capture keeps running so the next
+            // round sees a longer span of frames.
+            const cfgPause = Number(configRef.current?.limits?.ambient_reply_pause_ms);
+            const pauseMs =
+              Number.isFinite(cfgPause) && cfgPause >= 0
+                ? cfgPause
+                : AMBIENT_REPLY_PAUSE_MS_DEFAULT;
+            ambientCooldownUntilRef.current = Math.max(
+              ambientCooldownUntilRef.current,
+              Date.now() + pauseMs,
+            );
+          }
           const audioStillPlaying = audioEngine.isPlaying();
           const finalReasoning =
             stream.reasoning || (typeof m?.reasoning === 'string' ? m.reasoning : '') || undefined;

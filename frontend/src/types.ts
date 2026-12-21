@@ -347,6 +347,8 @@ export interface AppConfig {
     context_hard_limit_tokens?: number;
     context_window_tokens?: number;
     llm_context: number;
+    ambient_reply_pause_ms?: number;
+    ambient_history_rounds?: number;
   };
 }
 

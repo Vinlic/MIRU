@@ -70,6 +70,9 @@ class Session:
     last_ambient_text: str = ""
     ambient_fp: Any = None
     ambient_last_eval_at: float = 0.0
+    # Recent spoken ambient observation rounds (multimodal content + reply)
+    # retained so prior frame images stay in the model context.
+    ambient_rounds: list[dict[str, Any]] = field(default_factory=list)
     # Cloth integrity per garment part (keyed by the frontend stage part id)
     # plus tear events waiting to be delivered to the next model turn.
     cloth_parts: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -521,6 +524,7 @@ class SessionStore:
                 s.last_ambient_text = ""
                 s.ambient_fp = None
                 s.ambient_last_eval_at = 0.0
+                s.ambient_rounds = []
                 s.summary = ""
                 s.compacted_messages = 0
                 s.compaction_count = 0

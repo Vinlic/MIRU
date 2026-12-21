@@ -174,6 +174,12 @@ AMBIENT_HEARTBEAT_SECONDS = _env_float("AMBIENT_HEARTBEAT_SECONDS", 60.0)
 # frontend buffers frames between replies and tiles up to 16 snapped frames
 # into 1-2 grid images; total pixels stay bounded via adaptive tile width).
 AMBIENT_MAX_FRAMES = _env_int("AMBIENT_MAX_FRAMES", 16)
+# Pacing: after an ambient reply completes, keep observing this many seconds
+# before sending the next ambient request (natural pause between utterances).
+AMBIENT_REPLY_PAUSE_SECONDS = _env_float("AMBIENT_REPLY_PAUSE_SECONDS", 3.5)
+# Keep the original frame images of the last N spoken ambient rounds in the
+# model context so it can compare current frames with recent visual history.
+AMBIENT_HISTORY_ROUNDS = _env_int("AMBIENT_HISTORY_ROUNDS", 3)
 # Realtime mode default for brand-new sessions (the UI toggle overrides per session).
 AMBIENT_REALTIME_DEFAULT = _env("AMBIENT_REALTIME_DEFAULT", "0").strip().lower() in (
     "1",

@@ -425,6 +425,8 @@ async def api_config() -> dict[str, Any]:
             "context_hard_limit_tokens": config.CONTEXT_HARD_LIMIT_TOKENS,
             "context_window_tokens": config.CONTEXT_WINDOW_TOKENS,
             "llm_context": config.CONTEXT_WINDOW_TOKENS or 65536,
+            "ambient_reply_pause_ms": int(round(config.AMBIENT_REPLY_PAUSE_SECONDS * 1000)),
+            "ambient_history_rounds": max(0, min(8, int(config.AMBIENT_HISTORY_ROUNDS))),
         },
     }
 
@@ -1641,6 +1643,39 @@ def _frame_change_score(cur: np.ndarray, prev: np.ndarray) -> float:
     )
 
 
+def _ambient_history_messages(session: Any) -> list[dict[str, Any]]:
+    """History for ambient prompts with recent observation images restored.
+
+    Session history stores ambient rounds as text placeholders; the exact
+    multimodal content of the last N spoken ambient rounds is kept in
+    ``session.ambient_rounds``. Reinsert it for the matching latest ambient
+    history entries so the model can still see recent frames, while leaving
+    older entries as text.
+    """
+    ctx: list[dict[str, Any]] = [dict(m) for m in session.context()]
+    keep = max(0, min(8, int(config.AMBIENT_HISTORY_ROUNDS)))
+    rounds = getattr(session, "ambient_rounds", None) or []
+    if keep <= 0 or not rounds:
+        return ctx
+    recent = [
+        r for r in rounds[-keep:]
+        if isinstance(r, dict) and isinstance(r.get("content"), list) and r["content"]
+    ]
+    if not recent:
+        return ctx
+    indices = [
+        i
+        for i, m in enumerate(ctx)
+        if m.get("role") == "user"
+        and isinstance(m.get("content"), str)
+        and m["content"].startswith("（系统自动观察")
+    ]
+    count = min(len(indices), len(recent))
+    for idx, entry in zip(indices[-count:], recent[-count:]):
+        ctx[idx] = {"role": "user", "content": entry["content"]}
+    return ctx
+
+
 def _build_ambient_messages(
     session: Session,
     image_urls: list[str],
@@ -1679,6 +1714,14 @@ def _build_ambient_messages(
     )
     n = int(frame_count) if sheet_mode else len(image_urls)
     facts = [f"这是第 {check_no} 次自动观察。", time_context_line()]
+    keep_rounds = max(0, min(8, int(config.AMBIENT_HISTORY_ROUNDS)))
+    prev_rounds = min(len(getattr(session, "ambient_rounds", None) or []), keep_rounds)
+    if prev_rounds > 0:
+        facts.append(
+            f"对话历史中附有你最近 {prev_rounds} 轮自动观察时看到的原始网格拼图（在前面的历史观察消息里）；"
+            "请把它们当作之前的画面记忆，结合历史画面理解场景与动作的连续变化，并与当前这组最新画面比较："
+            "不要把已经变化的旧画面当成现在，也不要重复描述旧画面；重点仍然是回应当前这一组最新画面。"
+        )
     if sheet_mode:
         facts.append(
             f"这一组来自同一段连续采集画面（约 {n * interval_s:.1f} 秒的视频片段），共 {n} 帧，按时间顺序排列（先等间隔取样，再吸附到最近的明显画面变化，因此相邻两帧平均相隔约 {interval_s:.1f} 秒，个别间隔可能略有差异，具体时间以每格标题栏标注为准），最后一帧是当前画面。"
@@ -1818,7 +1861,7 @@ def _build_ambient_messages(
             + "\n\n"
             + rules,
         },
-        *session.context(),
+        *_ambient_history_messages(session),
         {"role": "user", "content": content},
     ]
     return messages
@@ -2270,6 +2313,7 @@ async def _run_ambient(
         ctrl_mode=config.AVATAR_CTRL_MODE,
         stage_touch=stage_touch,
     )
+    current_content = messages[-1].get("content")
     reasoning_effort = config.LLM_THINKING_EFFORT if session.thinking else "none"
 
     async def collect(
@@ -2473,6 +2517,13 @@ async def _run_ambient(
     session.history.append({"role": "user", "content": AMBIENT_STORE_USER})
     session.history.append({"role": "assistant", "content": text})
     session.trim()
+    keep_rounds = max(0, min(8, int(config.AMBIENT_HISTORY_ROUNDS)))
+    if keep_rounds > 0 and isinstance(current_content, list) and current_content:
+        recent_rounds = list(getattr(session, "ambient_rounds", None) or [])
+        recent_rounds.append({"content": current_content, "text": text, "at": time.time()})
+        session.ambient_rounds = recent_rounds[-keep_rounds:]
+    elif keep_rounds <= 0:
+        session.ambient_rounds = []
     session.last_active = time.time()
     session.save_memory()
 

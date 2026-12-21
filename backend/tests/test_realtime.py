@@ -10,8 +10,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app import config  # noqa: E402
 from app.main import (  # noqa: E402
+    AMBIENT_STORE_USER,
     REALTIME_FALLBACK_LINES,
+    _ambient_history_messages,
     _build_ambient_messages,
 )
 from app.sessions import SessionStore  # noqa: E402
@@ -99,6 +102,81 @@ class RealtimeSessionTests(unittest.TestCase):
         store.update(session.id, {"realtime": False})
         self.assertFalse(session.public()["realtime"])
         self.assertFalse(store.create({"realtime": False}).public()["realtime"])
+
+
+class AmbientHistoryTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.store = SessionStore()
+
+    def test_recent_three_rounds_images_restored(self) -> None:
+        session = self.store.create({"realtime": True})
+        for i in range(5):
+            session.history.append({"role": "user", "content": AMBIENT_STORE_USER})
+            session.history.append({"role": "assistant", "content": f"reply {i}"})
+        rounds = [
+            {
+                "content": [
+                    {"type": "text", "text": f"round {i}"},
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,IMG{i}"}},
+                ],
+                "text": f"reply {i}",
+            }
+            for i in range(2, 5)
+        ]
+        session.ambient_rounds = rounds
+        ctx = _ambient_history_messages(session)
+        user_msgs = [m for m in ctx if m["role"] == "user"]
+        self.assertEqual(len(user_msgs), 5)
+        # The two oldest keep their text-only placeholder.
+        self.assertEqual(user_msgs[0]["content"], AMBIENT_STORE_USER)
+        self.assertEqual(user_msgs[1]["content"], AMBIENT_STORE_USER)
+        # The last three carry their original multimodal frame content.
+        for msg, i in zip(user_msgs[2:], range(2, 5)):
+            self.assertIsInstance(msg["content"], list)
+            self.assertEqual(msg["content"][0]["text"], f"round {i}")
+            self.assertIn(f"IMG{i}", msg["content"][1]["image_url"]["url"])
+        assistants = [m["content"] for m in ctx if m["role"] == "assistant"]
+        self.assertEqual(assistants, [f"reply {i}" for i in range(5)])
+
+    def test_build_ambient_messages_keeps_history_images(self) -> None:
+        session = self.store.create({"realtime": True})
+        prior = [
+            {"type": "text", "text": "previous observation"},
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,OLD"}},
+        ]
+        session.history.append({"role": "user", "content": AMBIENT_STORE_USER})
+        session.history.append({"role": "assistant", "content": "之前的回答"})
+        session.ambient_rounds = [{"content": prior, "text": "之前的回答"}]
+        messages = _build_ambient_messages(
+            session,
+            ["data:image/jpeg;base64,NEW"],
+            2,
+            changed=True,
+            frame_diff=0.5,
+            realtime=True,
+            ctrl_mode="tools",
+        )
+        history_users = [
+            m for m in messages[:-1]
+            if m.get("role") == "user" and isinstance(m.get("content"), list)
+        ]
+        self.assertEqual(len(history_users), 1)
+        self.assertIn("OLD", history_users[0]["content"][1]["image_url"]["url"])
+        current_content = messages[-1]["content"]
+        current_text = next(p["text"] for p in current_content if p.get("type") == "text")
+        self.assertIn("最近 1 轮", current_text)
+        self.assertIn("NEW", current_content[1]["image_url"]["url"])
+
+    def test_history_rounds_respects_config_and_reset_clears(self) -> None:
+        session = self.store.create({"realtime": True})
+        session.history.append({"role": "user", "content": AMBIENT_STORE_USER})
+        session.history.append({"role": "assistant", "content": "a"})
+        session.ambient_rounds = [{"content": [{"type": "text", "text": "old"}]}]
+        session.reset_cloth([])
+        self.store.reset(session.id)
+        self.assertEqual(session.ambient_rounds, [])
+        self.assertGreater(config.AMBIENT_HISTORY_ROUNDS, 0)
+        self.assertGreaterEqual(config.AMBIENT_REPLY_PAUSE_SECONDS, 0)
 
 
 if __name__ == "__main__":
